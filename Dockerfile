@@ -9,6 +9,10 @@ COPY internal/ ./internal/
 # CI injects/extracts this mount with buildkit-cache-dance; GHA alone does not.
 RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/conspect ./cmd/conspect
+# Ship the Termux payload in the same digest, not a second registry tag.
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build -mod=readonly -trimpath -buildmode=pie \
+    -ldflags="-s -w" -o /out/conspect-android-arm64 ./cmd/conspect
 
 FROM alpine:3.23 AS runtime
 RUN apk add --no-cache ca-certificates tar \
@@ -17,6 +21,7 @@ RUN apk add --no-cache ca-certificates tar \
     && mkdir -p /data/uploads \
     && chown -R 10001:10001 /data
 COPY --from=build /out/conspect /usr/local/bin/conspect
+COPY --from=build /out/conspect-android-arm64 /opt/conspect/android-arm64/conspect
 WORKDIR /data
 ENV APP_ADDR=:8080 DATA_DIR=/data
 USER 10001:10001

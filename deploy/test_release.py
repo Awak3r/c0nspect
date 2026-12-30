@@ -581,7 +581,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse((self.root / "deploy/stray.pyc").exists())
 
     def test_cli_reads_registry_token_from_stdin_and_reports_failure(self):
-        argv = ["release.py", "--root", str(self.root), "--source", str(self.source),
+        argv = ["release.py", "legacy-compose", "--root", str(self.root), "--source", str(self.source),
                 "--image", IMAGE, "--registry-user", "Awak3r", "--revision", REVISION]
         self.failures.add("up")
         with patch.object(release.sys, "argv", argv), patch.object(release.sys, "stdin", io.StringIO(TOKEN + "\n")):

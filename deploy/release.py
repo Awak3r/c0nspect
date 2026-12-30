@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy a verified GHCR digest behind an existing external HTTPS proxy (Caddy/nginx)."""
+"""Gate Infinix releases by immutable digest; Compose is a separate legacy target."""
 
 import argparse
 from datetime import datetime, timezone
@@ -123,9 +123,13 @@ def compose_command(root, source=None):
             "-f", str(source / "deploy/compose.nginx.yaml")]
 
 
-def release(source, root, image, username, revision, token):
+def validate_reference(image, revision):
     if not re.fullmatch(IMAGE_PATTERN, image) or not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise OperationError("Only an immutable Conspect GHCR digest and full Git revision are accepted.")
+
+
+def release(source, root, image, username, revision, token):
+    validate_reference(image, revision)
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9\[\]-]*", username):
         raise OperationError("Invalid registry username.")
     if os.geteuid() != 0:
@@ -237,14 +241,23 @@ def release(source, root, image, username, revision, token):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, required=True)
-    parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--image", required=True)
-    parser.add_argument("--registry-user", required=True)
-    parser.add_argument("--revision", required=True)
+    targets = parser.add_subparsers(dest="target", required=True)
+    phone = targets.add_parser("infinix")
+    legacy = targets.add_parser("legacy-compose")
+    for target in (phone, legacy):
+        target.add_argument("--image", required=True)
+        target.add_argument("--revision", required=True)
+    legacy.add_argument("--source", type=Path, required=True)
+    legacy.add_argument("--root", type=Path, required=True)
+    legacy.add_argument("--registry-user", required=True)
     args = parser.parse_args()
-    os.umask(0o077)
     try:
+        if args.target == "infinix":
+            validate_reference(args.image, args.revision)
+            # A retired Compose snapshot cannot cover the phone's live state.
+            raise OperationError("Release blocked: verified Infinix backup required; "
+                                 "phone activation is disabled. No deployment attempted.")
+        os.umask(0o077)
         release(args.source.absolute(), args.root.absolute(), args.image, args.registry_user,
                 args.revision, sys.stdin.readline(65538).rstrip("\n"))
     except (OperationError, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:

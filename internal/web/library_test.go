@@ -106,7 +106,11 @@ func TestLibraryRowsOfferSharingAndConfirmedDeletion(t *testing.T) {
 				if !browserTestHasLink(row, path) || browserTestHasLink(row, path+"/manage") {
 					t.Errorf("note %s should link to the reader, not the old settings", note.ID)
 				}
-				browserTestForm(t, row, path+"/share")
+				share := browserTestForm(t, row, path+"/share")
+				buttons := browserTestElements(share, "button")
+				if len(buttons) != 1 || browserTestAttr(buttons[0], "aria-label") != "Скопировать публичную ссылку: "+note.Title || browserTestAttr(buttons[0], "aria-describedby") != "public-link-help" || len(browserTestElements(buttons[0], "svg")) != 1 {
+					t.Error("share action must use an inline icon and describe public access")
+				}
 				remove := browserTestForm(t, row, path+"/delete")
 				if remove.Parent.Data != "details" || hasLibraryAttr(remove.Parent, "open") || browserTestInput(t, remove, "csrf") != "test-csrf" || browserTestInput(t, remove, "confirm") != "DELETE" || browserTestInput(t, remove, "version") != strconv.FormatInt(note.Version, 10) {
 					t.Fatal("note deletion must be collapsed, confirmed and versioned")

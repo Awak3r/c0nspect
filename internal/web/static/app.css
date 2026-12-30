@@ -172,12 +172,13 @@ main.shell { padding-block: 3rem 5rem; }
 .note-row { position: relative; padding-block: .5rem; border-bottom: 1px solid var(--line); }
 .note-row-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'title date share'; align-items: start; gap: .125rem .5rem; }
 .note-row-heading.with-delete { padding-inline-end: 2.75rem; }
-.note-row-heading > .item-title { grid-area: title; }
+.note-row-heading > .item-title { grid-area: title; display: block; padding-block: .5rem; line-height: 1.45; }
 .note-row-heading > .list-date { grid-area: date; padding-top: .625rem; }
 .note-share { grid-area: share; }
 .note-delete > .delete-toggle { inset-block-start: .5rem; }
 .note-delete > .delete-form { margin-inline-start: auto; }
-.share-button { min-width: 2.75rem; padding: .375rem; border-color: transparent; }
+.share-button { display: grid; place-items: center; min-width: 2.75rem; padding: 0; color: var(--muted); border-color: transparent; }
+.share-button:hover { border-color: transparent; }
 .share-status { margin: .25rem 0; color: var(--muted); font-size: var(--text-small); }
 .share-status:empty { position: absolute; }
 .item-title { display: flex; align-items: center; min-height: 2.75rem; font-size: var(--text-prose); font-weight: 600; }
@@ -229,20 +230,20 @@ main.auth-layout { width: min(23rem, calc(100% - 4rem)); padding-block: clamp(2.
 input:-webkit-autofill { -webkit-text-fill-color: var(--ink); -webkit-box-shadow: 0 0 0 1000px var(--canvas) inset; caret-color: var(--ink); }
 /* Read: no app chrome, floating tools, or image color transformations. */
 .reader { background: var(--canvas); }
-.reader-shell { width: min(68ch, calc(100% - 4rem)); margin-inline: auto; padding-block: 2rem 5rem; font: var(--text-prose)/1.75 Georgia, "Times New Roman", serif; }
+.reader-shell { width: min(68ch, calc(100% - 4rem)); margin-inline: auto; padding-block: 2rem 5rem; font: var(--text-prose)/1.7 Georgia, "Times New Roman", serif; }
 .reader-shell > *, .reader-shell article, .markdown { min-width: 0; max-width: 100%; }
 .reader-nav { margin-bottom: 2.5rem; font: var(--text-small)/1.5 var(--sans); }
 .reader-heading, .reader-document-title .markdown > h1:first-child { margin: 0 0 2rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
 .reader-heading h1, .reader-document-title .markdown > h1:first-child {
-  font-family: inherit; font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.15; letter-spacing: -.025em;
+  font-family: inherit; font-size: clamp(1.875rem, 4.5vw, 3.25rem); line-height: 1.15; letter-spacing: -.025em; text-wrap: balance;
 }
 .reader-heading h1 { margin: 0; }
 .markdown { overflow-wrap: anywhere; }
 .markdown > :first-child { margin-top: 0; }
 .markdown h1, .markdown h2, .markdown h3, .markdown h4, .markdown h5, .markdown h6 { margin-block: 2rem 1rem; font-family: var(--sans); }
 .markdown h1 { font-size: 2rem; }
-.markdown h2 { font-size: 1.5rem; }
-.markdown h3 { font-size: var(--text-section); }
+.markdown h2 { margin-block: 2em .65em; font-size: clamp(1.375rem, 3vw, 1.625rem); }
+.markdown h3 { margin-block: 1.5em .5em; font-size: var(--text-section); }
 .markdown p, .markdown ul, .markdown ol, .markdown blockquote { margin-block: 0 1.25rem; }
 .markdown ul, .markdown ol { padding-inline-start: 1.5rem; }
 .markdown li { margin-block: .375rem; }
@@ -258,6 +259,7 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--ink); -webkit-box-shadow
 .markdown table { display: block; width: max-content; max-width: 100%; margin-block: 1.5rem; overflow-x: auto; overscroll-behavior-x: contain; border-collapse: collapse; font-size: var(--text-body); line-height: 1.5; }
 .markdown th, .markdown td { padding: .625rem .75rem; border: 1px solid var(--control); vertical-align: top; }
 .markdown th { background: var(--surface); font-family: var(--sans); text-align: start; }
+.markdown table:not(.syntax-lntable) :is(th, td) { min-inline-size: 7rem; max-inline-size: 28ch; }
 .markdown .math-display, .markdown .math-source, .markdown .katex-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; padding-block: .5rem; white-space: pre; overflow-wrap: normal; }
 .markdown .math-inline { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; white-space: nowrap; }
 .markdown .math .katex { white-space: nowrap; overflow-wrap: normal; }
@@ -301,7 +303,8 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--ink); -webkit-box-shadow
   .library-search input { flex-basis: 7rem; }
   .library-search:has(select) input { flex-basis: 100%; }
   .project-list > li { grid-template-columns: minmax(0, 1fr); padding-bottom: .75rem; }
-  .note-row-heading { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'title share' 'date date'; }
+  .note-row-heading { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'title share' 'date share'; }
+  .note-row-heading > .item-title { padding-block: .25rem 0; }
   .note-row-heading > .list-date { padding-top: 0; }
   .library-total { margin-bottom: .5rem; }
   .scope-grid { grid-template-columns: minmax(0, 1fr); }
@@ -339,6 +342,7 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--ink); -webkit-box-shadow
   p { orphans: 3; widows: 3; }
   .markdown pre, .markdown pre code, .markdown .math-source { white-space: pre-wrap; overflow-wrap: anywhere; }
   .markdown table { display: table; width: 100%; table-layout: fixed; font-size: 9pt; }
+  .markdown table:not(.syntax-lntable) :is(th, td) { min-inline-size: 0; max-inline-size: none; }
   .markdown .syntax-lntable { width: auto; table-layout: auto; }
   .markdown .math-display, .markdown .katex-display, .markdown .math-inline { overflow: visible; white-space: normal; }
   .markdown img { max-height: 230mm; object-fit: contain; break-inside: avoid; }

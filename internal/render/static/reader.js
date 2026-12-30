@@ -34,9 +34,34 @@
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", renderMath, { once: true });
-  } else {
+  function enableKeyboardScrolling() {
+    const regions = document.querySelectorAll('.markdown :is(pre, table:not(.syntax-lntable), .math-display, .math-inline, .katex-display)');
+    if (!regions.length) return;
+
+    // Only actual overflow should introduce a tab stop in long notes.
+    const update = element => {
+      if (element.scrollWidth > element.clientWidth) {
+        element.tabIndex = 0;
+      } else {
+        element.removeAttribute('tabindex');
+      }
+    };
+    const observer = new ResizeObserver(entries => entries.forEach(({ target }) => update(target)));
+    regions.forEach(element => {
+      update(element);
+      observer.observe(element);
+    });
+    document.fonts.ready.then(() => regions.forEach(update));
+  }
+
+  function initReader() {
     renderMath();
+    enableKeyboardScrolling();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initReader, { once: true });
+  } else {
+    initReader();
   }
 })();

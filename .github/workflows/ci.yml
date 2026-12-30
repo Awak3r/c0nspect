@@ -144,8 +144,18 @@ jobs:
           load: true
           push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
           tags: ${{ env.IMAGE }}:${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=conspect-amd64
           cache-to: type=gha,mode=max,scope=conspect-amd64
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify Infinix artifact in smoke image
+        id: infinix
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+        run: python3 .github/scripts/verify_infinix.py
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
@@ -154,7 +164,7 @@ jobs:
         run: npm ci --prefix .github/browser --ignore-scripts --no-audit --no-fund
       - name: Smoke image with PostgreSQL, MCP and Chromium
         env:
-          SMOKE_IMAGE: ${{ env.IMAGE }}:${{ github.sha }}
+          SMOKE_IMAGE: ${{ steps.infinix.outputs.image }}
         run: python3 .github/scripts/smoke_image.py "$SMOKE_IMAGE" --browser
 
   deploy:
@@ -162,18 +172,10 @@ jobs:
     needs: [plan, checks, image]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.plan.outputs.build_image != 'false'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 5
     environment: production
     permissions:
       contents: read
-      packages: read
-    env:
-      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-      DEPLOY_USER: ${{ vars.DEPLOY_USER }}
-      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
-      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/conspect' }}
-
-      IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -181,19 +183,12 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - name: Validate configuration and prepare private SSH files
-        id: configure
+      # No SSH credentials or fallback to the retired VPS. This must fail until
+      # a verified phone backup and restricted activation path are available.
+      - name: Enforce Infinix release gate
         env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: python3 .github/scripts/deploy.py configure
-      - name: Transfer committed deployment source and release by digest
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 .github/scripts/deploy.py release
-      - name: Clean staging and local SSH credentials
-        if: ${{ always() && steps.configure.outputs.configured == 'true' }}
-        run: python3 .github/scripts/deploy.py cleanup
+          IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
+        run: python3 deploy/release.py infinix --image "$IMAGE@$IMAGE_DIGEST" --revision "$GITHUB_SHA"
 
   timings:
     name: Pipeline timings

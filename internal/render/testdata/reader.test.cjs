@@ -27,8 +27,11 @@ function runReader(elements, render, readyState = "complete") {
   const document = {
     readyState,
     querySelectorAll(selector) {
-      assert.equal(selector, ".math[data-tex][data-math]");
-      return elements;
+      // renderMath targets formulas; enableKeyboardScrolling targets overflow
+      // regions. Only the formula selector is exercised by these unit tests.
+      if (selector === ".math[data-tex][data-math]") return elements;
+      assert.equal(selector, ".markdown :is(pre, table:not(.syntax-lntable), .math-display, .math-inline, .katex-display)");
+      return [];
     },
     createElement(tag) {
       assert.equal(tag, "span");

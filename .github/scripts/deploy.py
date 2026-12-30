@@ -1,4 +1,4 @@
-"""Actions-only SSH transport. Production release logic belongs to deploy/release.py."""
+"""Retired VPS transport. Retain the old contracts for regression tests only."""
 
 import ipaddress
 import os
@@ -158,14 +158,7 @@ class Deployment:
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in {"configure", "release", "cleanup"}:
-        raise SystemExit("usage: deploy.py {configure|release|cleanup}")
-    try:
-        getattr(Deployment(), sys.argv[1])()
-    except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
-        # subprocess exceptions contain argv, but credentials are never in argv.
-        print(f"Deployment {sys.argv[1]} failed: {error}", file=sys.stderr)
-        raise SystemExit(1) from None
+    raise SystemExit("VPS SSH transport retired; Infinix is gated by deploy/release.py.")
 
 
 if __name__ == "__main__":

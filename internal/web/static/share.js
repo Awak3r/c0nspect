@@ -55,11 +55,11 @@
         const url = await request;
 
         if (await copy) {
-          status.textContent = 'Ссылка скопирована';
+          status.textContent = 'Публичная ссылка скопирована';
         } else {
-          status.textContent = 'Не удалось скопировать автоматически. Скопируйте ссылку из поля ниже.';
           manual.value = url;
           manual.hidden = false;
+          status.textContent = 'Автокопирование недоступно. Скопируйте публичную ссылку из поля ниже.';
         }
       } catch {
         status.textContent = failureMessage;

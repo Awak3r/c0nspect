@@ -97,6 +97,45 @@ func mcpAPIKeyUnknownTool(t *testing.T, app *App, token, name string, args any) 
 	}
 }
 
+func TestRemoteMCPLoopbackProxy(t *testing.T) {
+	app, db := newMCPAPIKeyTestApp(t)
+	app.cfg.BaseURL = "https://notes.example.org"
+	app.cfg.TrustProxy = true
+	_, token := apiTestKey(t, db, store.APIKey{Scopes: []string{"notes:read"}, AllProjects: true})
+	proxy := httptest.NewServer(app.Handler())
+	defer proxy.Close()
+	for _, tc := range []struct {
+		host, origin string
+		want         int
+	}{
+		{"notes.example.org", "", http.StatusOK},
+		{"notes.example.org", app.cfg.BaseURL, http.StatusOK},
+		{"other.example.org", "", http.StatusForbidden},
+		{"notes.example.org", "https://other.example.org", http.StatusForbidden},
+	} {
+		req, err := http.NewRequest(http.MethodPost, proxy.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = tc.host
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Forwarded-Proto", "https")
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		res, err := proxy.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != tc.want {
+			t.Errorf("Host %q Origin %q: got %d, want %d", tc.host, tc.origin, res.StatusCode, tc.want)
+		}
+	}
+}
+
 func TestRemoteMCPAPIKeyReadAndWrite(t *testing.T) {
 	app, db := newMCPAPIKeyTestApp(t)
 	project := apiTestProject(t, db, "Synthetic selected project")

@@ -36,6 +36,15 @@ class DeploymentTests(unittest.TestCase):
         self.environment.start()
         self.addCleanup(self.environment.stop)
 
+    @patch("deploy.Deployment")
+    def test_retired_cli_refuses_old_credentials_and_commands(self, deployment):
+        import deploy
+        for command in ("configure", "release", "cleanup"):
+            with patch.object(deploy.sys, "argv", ["deploy.py", command]):
+                with self.assertRaisesRegex(SystemExit, "retired"):
+                    deploy.main()
+        deployment.assert_not_called()
+
     def test_defaults_and_unique_staging(self):
         deployment = Deployment()
         self.assertEqual(deployment.port, "22")

@@ -80,6 +80,9 @@ func (a *App) remoteMCP(w http.ResponseWriter, r *http.Request) {
 	server := mcpserver.NewRemote(client, key.Scopes)
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
 		Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 6*a.cfg.MaxMarkdownBytes + 65536,
+		// The proxy connects over loopback but preserves the public Host. We
+		// already require the exact configured Host and Origin above.
+		DisableLocalhostProtection:   a.cfg.TrustProxy && origin.Scheme == "https" && r.Header.Get("X-Forwarded-Proto") == "https",
 		PropagateRequestCancellation: true,
 	})
 	handler.ServeHTTP(w, r)

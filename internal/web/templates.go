@@ -88,7 +88,10 @@ const pageTemplates = `
 
 {{define "trash-icon"}}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>{{end}}
 
+{{define "link-icon"}}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5m2.5 4.2a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></svg>{{end}}
+
 {{define "note-list"}}
+{{if .QuickShare}}<p id="public-link-help" class="visually-hidden">Первое копирование открывает конспект всем, у кого есть ссылка.</p>{{end}}
 <ul class="note-list">
   {{range .Notes}}
   <li class="note-row">
@@ -99,7 +102,7 @@ const pageTemplates = `
       <form class="note-share" method="post" action="/notes/{{.ID}}/share" data-quick-share>
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <input type="hidden" name="action" value="create">
-        <button type="submit" class="button-quiet share-button" title="Поделиться по ссылке" aria-label="Поделиться по ссылке: {{.Title}}"><span aria-hidden="true">🔗</span></button>
+        <button type="submit" class="button-quiet share-button" title="Скопировать публичную ссылку" aria-label="Скопировать публичную ссылку: {{.Title}}" aria-describedby="public-link-help">{{template "link-icon"}}</button>
       </form>
       {{end}}
     </div>
@@ -306,7 +309,7 @@ const pageTemplates = `
     <input id="share-url" class="mono" type="text" value="{{.ShareURL}}" readonly spellcheck="false" autocomplete="off">
   </div>
   {{else if not .Message}}
-  <p>Чтобы создать ссылку, нажмите 🔗 рядом с конспектом в списке проекта.</p>
+  <p>Чтобы создать ссылку, нажмите «Скопировать публичную ссылку» рядом с конспектом в списке проекта.</p>
   {{end}}
 </main>
 </body>

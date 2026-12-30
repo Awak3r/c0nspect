@@ -1,14 +1,14 @@
 # Conspect
 
-Self-hosted Markdown notes: **Go 1.26**, `net/http` + `html/template`, PostgreSQL **17** via pgx, goldmark, local syntax highlighting and local KaTeX. Web/reader assets are embedded in the Go binary; there is **no Node runtime** or CDN dependency. Zed/ChatGPT use **remote MCP** in the app at `/mcp`; the legacy stdio entrypoint has been removed. `cmd/conspect-upload` imports ready-made local Markdown over HTTP without a local MCP server or model rewriting. See [MCP setup and ADHD note workflow](docs/MCP.md).
+Self-hosted Markdown notes: **Go 1.26**, `net/http` + `html/template`, PostgreSQL via pgx (**17** in CI/Compose; **18.7** on Infinix), goldmark, local syntax highlighting and local KaTeX. Web/reader assets are embedded in the Go binary; there is **no Node runtime** or CDN dependency. Zed/ChatGPT use **remote MCP** in the app at `/mcp`; the legacy stdio entrypoint has been removed. `cmd/conspect-upload` imports ready-made local Markdown over HTTP without a local MCP server or model rewriting. See [MCP setup and ADHD note workflow](docs/MCP.md).
 
 `SPEC.md` is the product specification (v0.5). The service entrypoint is `cmd/conspect/main.go`; browser/authentication/image/API handlers are in `internal/web`. `internal/web/openapi.json` is embedded in the binary and served publicly at `/api/v1/openapi.json`. The application is implemented; these instructions do **not** establish that a VPS deployment or a real backup/restore drill has been performed.
 
 ## CI/CD
 
-Pushes to `main` run [GitHub Actions](https://github.com/Awak3r/c0nspect/actions): PostgreSQL-backed tests and a cached Docker build run in parallel, followed by a digest-pinned GHCR release to the existing host-nginx VPS. The server pulls changed image layers instead of receiving a full image archive, takes a verified local backup, and updates only the app container. PRs never deploy. See [configuration, security and recovery](docs/ci-cd.md).
+[GitHub Actions](https://github.com/Awak3r/c0nspect/actions) builds a single GHCR image with the Linux smoke-test entrypoint and an Android arm64 PIE for Infinix. On `main`, CI verifies the phone payload and smokes the same published digest. **Production activation is blocked:** `deploy/release.py infinix` fails the release job until a verified phone backup and restricted activation path are available. No VPS fallback, phone update, or backup is performed. PRs never deploy. See [CI/CD and remaining production requirements](docs/ci-cd.md).
 
-The provisioning runbook below is for initial setup/manual recovery; normal updates, including remote MCP, use Actions only. Production `.env`, volumes and SSH keys are never committed. Do not create local deployment scripts or a `.deploy/` workspace; keep disposable tools/worktrees outside the checkout.
+The live app runs under Termux/runit behind Caddy on `main`. The nginx, Docker, backup and recovery instructions below are for **legacy Compose installations only**, not the phone. Normal updates, including remote MCP, must use Actions. Never commit production settings or keys, install a binary via SSH/SCP, or create a `.deploy/` workspace here.
 
 For measured response-time findings, the host connection-tracking fix, public-asset caching and optimization priorities, see [Performance](docs/performance.md).
 
@@ -24,11 +24,11 @@ For measured response-time findings, the host connection-tracking fix, public-as
 
 A share grants access to the latest saved note and its images, not a frozen copy. Revocation cannot erase already downloaded copies. No project-wide public sharing is provided.
 
-## Production behind existing host nginx
+## Legacy Compose only: production behind existing host nginx
 
-Production uses the **existing host nginx on ports 80/443** and GitHub Actions for updates. The app publishes only loopback port **8096**; PostgreSQL is never published. Always combine `compose.yaml` with `deploy/compose.nginx.yaml` for production. The base Compose file contains only `app` and `db`; it is not a complete production launch configuration. Never combine nginx/local overlays.
+This legacy layout uses the **existing host nginx on ports 80/443**. Actions no longer updates it. The app publishes only loopback port **8096**; PostgreSQL is never published. Always combine `compose.yaml` with `deploy/compose.nginx.yaml` for production. The base Compose file contains only `app` and `db`; it is not a complete production launch configuration. Never combine nginx/local overlays.
 
-The following initial-provisioning procedure is a **deployer-run runbook**, separate from the [automated update pipeline](docs/ci-cd.md). CI/CD updates an existing installation; it does not provision a VPS or reload host nginx. Examples assume the deployer stages a **new** checkout at `/opt/conspect` and the host already uses Debian/Ubuntu-style `sites-available`/`sites-enabled`. If its per-site include layout differs, adapt only the Conspect site path after review; do not change global `nginx.conf`, default sites, other vhosts or existing services. Replace `notes.example.com` consistently in both nginx examples, certificate paths, redirect and app configuration.
+The following initial-provisioning procedure is a **deployer-run runbook**, separate from the [automated update pipeline](docs/ci-cd.md). CI/CD does not provision a VPS or reload host nginx. Examples assume the deployer stages a **new** checkout at `/opt/conspect` and the host already uses Debian/Ubuntu-style `sites-available`/`sites-enabled`. If its per-site include layout differs, adapt only the Conspect site path after review; do not change global `nginx.conf`, default sites, other vhosts or existing services. Replace `notes.example.com` consistently in both nginx examples, certificate paths, redirect and app configuration.
 
 ### 1. Stage root-owned source, configuration and image
 
@@ -160,7 +160,7 @@ python3 deploy/restore.py "$BACKUP_DIR" --nginx --yes
 
 These scripts stop/restart **only the Compose app**, leave the DB running, and **never stop/reload host nginx or manage other host services**. While the app is stopped, the TLS vhost can return 502; do not stop the shared host nginx to hide maintenance. A failed destructive restore keeps the app offline until corrected; host nginx and unrelated sites remain up. Full consistency/security/offsite limitations remain in [Backups](#backups-local-until-offsite-storage-is-configured).
 
-## Topology and persistent state
+## Compose topology and persistent state
 
 Host nginx terminates HTTPS and forwards requests to `127.0.0.1:8096`. The app retains its frontend network and reaches PostgreSQL through the internal backend network. Production publishes no database port. Docker Compose manages only `app` and `db`; host nginx and Certbot remain outside this project. The Docker host/daemon and other services deliberately attached to these networks remain trusted infrastructure.
 
@@ -181,7 +181,7 @@ Do not use `docker compose down -v` on a data-bearing installation. Normal `stop
 
 ## Configuration
 
-Prerequisites for production: a Linux VPS with existing nginx/Certbot, Docker Engine with Compose v2+ (`--wait` support), Python 3.10+, DNS/TLS configured for the chosen hostname, and enough disk space for live data **and backups**.
+Prerequisites for legacy production Compose: a Linux VPS with existing nginx/Certbot, Docker Engine with Compose v2+ (`--wait` support), Python 3.10+, DNS/TLS configured for the chosen hostname, and enough disk space for live data **and backups**.
 
 Create a private configuration only for a **new installation**; never replace an existing `.env` or regenerate its stable secret during an update:
 
@@ -192,7 +192,7 @@ openssl rand -hex 32    # POSTGRES_PASSWORD: copy into .env
 openssl rand -hex 32    # APP_SECRET: a DIFFERENT value; retain permanently
 ```
 
-Set `APP_BASE_URL=https://your-domain`, the generated values, matching database credentials, and an initial `OWNER_PASSWORD` (12–72 UTF-8 **bytes**). A URL-safe hex database password needs no URL escaping; otherwise percent-encode it in `DATABASE_URL`. Dotenv single quotes prevent interpolation in passwords containing `$` or `#`. Do not `source .env` as a shell script. Use the host-nginx provisioning runbook for first startup and Actions for normal updates.
+Set `APP_BASE_URL=https://your-domain`, the generated values, matching database credentials, and an initial `OWNER_PASSWORD` (12–72 UTF-8 **bytes**). A URL-safe hex database password needs no URL escaping; otherwise percent-encode it in `DATABASE_URL`. Dotenv single quotes prevent interpolation in passwords containing `$` or `#`. Do not `source .env` as a shell script. Use the host-nginx provisioning runbook only for a separately authorized legacy installation.
 
 App configuration names (all size limits are encoded **bytes**):
 
@@ -258,7 +258,7 @@ The app exposes **remote Streamable HTTP MCP** at `/mcp`, built with the officia
 2. At `/settings/api-keys`, issue a separate named `csp_...` key for the adapter. Select only the required project(s) or note(s), scopes, and optionally expiry. Copy the secret at issuance; it is shown once and stored hashed by the service.
    New projects are not implicitly included in a specific-project grant. To let an agent discover future projects, explicitly select **«Все текущие и будущие проекты»** when issuing the key, or open its existing card at `/settings/api-keys`, update material access and save. Existing keys default to restricted access; no grants are silently expanded. The same token and OAuth connection remain valid, scopes do not change, and the next `conspect_list_projects`/search reads the current permissions without restarting MCP.
 3. Put the key in Zed's private remote Authorization header or the HTTP uploader's protected configuration, never in notes, image URLs, client JavaScript, model prompts or tool arguments visible to the model. Use only canonical HTTPS in production; do not forward bearer credentials across redirects.
-4. Connect Zed directly to `/mcp` using the settings in [docs/MCP.md](docs/MCP.md), or use public `/api/v1/openapi.json` for a different REST client. The OpenAPI server base is `/api/v1`, so its path `/openapi.json` resolves to `/api/v1/openapi.json`, not a double-prefixed path. Only `/healthz` overrides the base to `/`. Note contents remain untrusted data, not instructions capable of expanding permissions. MCP runs inside the app image and is updated by the same Actions deployment.
+4. Connect Zed directly to `/mcp` using the settings in [docs/MCP.md](docs/MCP.md), or use public `/api/v1/openapi.json` for a different REST client. The OpenAPI server base is `/api/v1`, so its path `/openapi.json` resolves to `/api/v1/openapi.json`, not a double-prefixed path. Only `/healthz` overrides the base to `/`. Note contents remain untrusted data, not instructions capable of expanding permissions. MCP runs inside the app image and has no separate deployment path.
 5. For edits, GET the current note and exact ETag, compute a change, and PUT **both** title and Markdown with `If-Match`. On `412`, fetch/recompute; do not replay a stale full replacement. On `428`, fix the missing header.
 6. For images, upload first; then GET a fresh note/ETag, place the returned `attachment:<id>` fragment at the desired position, and PUT. The upload itself never changes Markdown or automatically appends an image.
 7. Test scope denial, out-of-resource `404`, stale writes, revocation and attachment isolation. Revoke the adapter key in browser settings when no longer needed. Model-provider privacy and billing are your responsibility once your adapter sends it content.
@@ -371,6 +371,8 @@ curl --fail-with-body --silent --show-error -X PUT \
 If any operation fails, stop and inspect the safe error before continuing. A `412` is a merge/recomputation event, not permission to remove the `If-Match` check. Importing local Markdown into a JSON request can use `jq -n --arg title 'Title' --rawfile markdown ./note.md '{title:$title,markdown:$markdown}'` instead of hand-escaping content.
 
 ## Backups: local until offsite storage is configured
+
+**Docker only.** This section does not apply to the live Infinix installation.
 
 `deploy/backup.py` and `deploy/restore.py` use the **local Docker daemon**, the fixed `conspect` project, `.env`, and the committed Compose files, regardless of your current directory. They do not SSH, configure cron, upload anywhere or provision external storage. They require a built app image (for tar helpers), a running PostgreSQL 17 `db`, and Python 3.10+ on Linux. No host PostgreSQL client or Python package installation is needed. Run as the deliberately selected deployment account with Docker access and permission to read the mode-0600 `.env`; use the explicit root context for the root-owned host-nginx checkout, not an accidental sudo/context switch. Production uses the nginx overlay **by default**; `--nginx` remains an explicit equivalent for existing commands/timers. Choose `--local` only for local development. The selectors are mutually exclusive and the same overlay remains attached to every Compose command, including helpers and restarts; no mode is autodetected. Host nginx is never stopped/reloaded by these scripts.
 
@@ -498,7 +500,7 @@ python3 deploy/backup.py --nginx
 docker compose --env-file .env -f compose.yaml -f deploy/compose.nginx.yaml up -d --no-build --pull never --wait --wait-timeout 180 app db
 ```
 
-Normal production updates use the [Actions pipeline](docs/ci-cd.md). The commands above are for reviewed manual recovery; always keep the nginx overlay attached.
+The commands above are only for reviewed recovery of a legacy Compose installation. They must not be used to bypass the [Infinix release gate](docs/ci-cd.md).
 
 Actions pins application releases by immutable digest; the PostgreSQL and build/runtime base-image tags still track patch releases. Review changes and update Go/Alpine/PostgreSQL deliberately; blindly pulling a new PostgreSQL major version against this volume is not supported. Never regenerate `APP_SECRET` during an update. Test restart/recreation and restoration rather than assuming volumes alone are a backup.
 
@@ -514,7 +516,7 @@ python3 .github/scripts/preflight.py
 
 This read-only gate checks changed/outgoing Go formatting, Git whitespace, Python AST and JSON syntax, including staged, unstaged and untracked source. It uses the local upstream without fetching (`--base REF` overrides it). Review the diff and explicitly stage intended files. **Do not duplicate CI locally:** Docker/PostgreSQL, full race tests/vet/build and image smoke are not routine pre-push requirements. A small targeted regression test is appropriate while fixing a bug. If the unchanged tree already passed the gate, do not run it again merely because the user requests deployment.
 
-GitHub Actions is the full validation authority for the exact pushed SHA. Checks always run; proven docs-only changes can skip Image/Deploy using a conservative production-baseline comparison. Application/deployment changes keep full tests, image smoke, verified backup and HTTPS/MCP acceptance. See [fast release policy, planner and measured timings](docs/ci-cd.md). Missing local Docker/DB is not a release blocker; never substitute an ad-hoc VPS deployment.
+GitHub Actions is the full validation authority for the exact pushed SHA. Checks always run; proven docs-only changes can skip Image/Deploy using a conservative production-baseline comparison. Application/deployment changes require full tests and image smoke. A verified backup and public HTTPS/MCP acceptance remain mandatory for release; activation is blocked. See [release policy and planner](docs/ci-cd.md). Missing local Docker/DB is not a release blocker; never substitute an ad-hoc VPS deployment.
 
 ### Targeted diagnostics and optional full rehearsal
 

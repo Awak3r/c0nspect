@@ -12,6 +12,7 @@ IMAGE_STEPS = {
     "Restore Go compiler cache": "Go compiler cache restore",
     "Persist BuildKit compiler cache mount": "Inject compiler cache into BuildKit",
     "Build (push only main, SHA tag only)": "Buildx build / load / push / layer cache",
+    "Verify Infinix artifact in smoke image": "Android arm64 PIE verification",
     "Install browser smoke harness": "Install browser smoke harness",
     "Smoke image with PostgreSQL, MCP and Chromium": "Image smoke (PostgreSQL, MCP, Chromium)",
     "Post Persist BuildKit compiler cache mount": "Extract BuildKit compiler cache",
@@ -62,7 +63,7 @@ def report(jobs, attempt, created_at=None):
             if label is not None and step.get("conclusion") != "skipped":
                 elapsed = duration(stamp(step.get("started_at")), stamp(step.get("completed_at")))
                 lines.append(f"| ↳ {label} | {elapsed} | {result(step.get('conclusion'))} |")
-    lines.extend(["", "Checks and Image can run in parallel; do not add their durations. VPS timings are in the deployment summary.", ""])
+    lines.extend(["", "Checks and Image can run in parallel; do not add their durations.", ""])
     return "\n".join(lines)
 
 
